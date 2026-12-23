@@ -78,6 +78,7 @@ with open(os.path.join(xcassets, "Contents.json"), "w") as f:
     json.dump({"info": {"author": "xcode", "version": 1}}, f, indent=2)
 PY
 
+mkdir -p "$WORK/compiled"
 xcrun actool \
     --compile "$WORK/compiled" \
     --platform iphonesimulator \
