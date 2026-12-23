@@ -251,12 +251,6 @@ final class ZipReader {
             throw ZipReaderError.unsupportedCompression(entry.method)
         }
 
-        var stream = compression_stream()
-        guard compression_stream_init(&stream, COMPRESSION_STREAM_DECODE, COMPRESSION_ZLIB) == COMPRESSION_STATUS_OK else {
-            throw ZipReaderError.decompressionFailed(entry.path)
-        }
-        defer { compression_stream_destroy(&stream) }
-
         let dstCapacity = 64 * 1024
         let dstBuffer = UnsafeMutablePointer<UInt8>.allocate(capacity: dstCapacity)
         defer { dstBuffer.deallocate() }
@@ -264,6 +258,18 @@ final class ZipReader {
         let srcCapacity = 64 * 1024
         let srcBuffer = UnsafeMutablePointer<UInt8>.allocate(capacity: srcCapacity)
         defer { srcBuffer.deallocate() }
+
+        var stream = compression_stream(
+            dst_ptr: dstBuffer,
+            dst_size: dstCapacity,
+            src_ptr: UnsafePointer(srcBuffer),
+            src_size: 0,
+            state: nil
+        )
+        guard compression_stream_init(&stream, COMPRESSION_STREAM_DECODE, COMPRESSION_ZLIB) == COMPRESSION_STATUS_OK else {
+            throw ZipReaderError.decompressionFailed(entry.path)
+        }
+        defer { compression_stream_destroy(&stream) }
 
         var remainingInput = entry.compressedSize
         var totalWritten: UInt64 = 0
