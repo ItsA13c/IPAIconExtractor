@@ -64,6 +64,7 @@ final class ZipReader {
 
             // 1. Find End of Central Directory (EOCD)
             let tailLength = Int(min(size, 22 + 65_536))
+            try handle.seek(toOffset: size - UInt64(tailLength))
             let tailData = try handle.read(upToCount: tailLength) ?? Data()
             let tail = Array(tailData)
             guard tail.count >= 22 else { throw ZipReaderError.notAZip }

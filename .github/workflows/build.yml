@@ -27,7 +27,7 @@ jobs:
         run: xcodebuild -version
 
       - name: Build compiled Assets.car test fixture
-        run: bash Tools/make_test_car.sh build/test-fixtures
+        run: bash Tools/make_test_car.sh /tmp/IconExtractorCarFixture
 
       - name: Run unit tests on iOS Simulator
         shell: bash
@@ -46,7 +46,7 @@ jobs:
           PY
           )
           echo "Using simulator destination: $DEST"
-          SIMCTL_CHILD_FIXTURE_DIR="$PWD/build/test-fixtures" xcodebuild test \
+          xcodebuild test \
             -project IPAIconExtractor.xcodeproj \
             -scheme IconExtractor \
             -configuration Debug \

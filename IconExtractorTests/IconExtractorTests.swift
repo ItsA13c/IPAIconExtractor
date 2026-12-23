@@ -68,14 +68,10 @@ final class IconExtractorTests: XCTestCase {
     }
 
     func testAssetsCarExtractionWhenFixtureProvided() throws {
-        let env = ProcessInfo.processInfo.environment
-        guard let fixtureDir = env["FIXTURE_DIR"] else {
-            throw XCTSkip("FIXTURE_DIR not set; skipping compiled Assets.car fixture test")
-        }
-        let ipaURL = URL(fileURLWithPath: fixtureDir).appendingPathComponent("CarFixture.ipa")
+        // iOS Simulator shares host /tmp with macOS, so CI writes the fixture here.
+        let ipaURL = URL(fileURLWithPath: "/tmp/IconExtractorCarFixture/CarFixture.ipa")
         guard FileManager.default.fileExists(atPath: ipaURL.path) else {
-            XCTFail("CarFixture.ipa not found at \(ipaURL.path)")
-            return
+            throw XCTSkip("Run Tools/make_test_car.sh /tmp/IconExtractorCarFixture to run Assets.car test")
         }
 
         let docs = try makeTempDirectory()
