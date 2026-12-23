@@ -68,9 +68,6 @@ enum IconExtractorEngine {
 
         let sortedPrefixes = appPrefixes.sorted { $0.count < $1.count }
         let fm = FileManager.default
-        let tempRoot = fm.temporaryDirectory.appendingPathComponent("IconExtractor-\(UUID().uuidString)", isDirectory: true)
-        try fm.createDirectory(at: tempRoot, withIntermediateDirectories: true)
-        defer { try? fm.removeItem(at: tempRoot) }
 
         var candidates: [Candidate] = []
         var seenHashes = Set<Data>()
@@ -138,43 +135,34 @@ enum IconExtractorEngine {
                 }
             }
 
-            // 2. Assets.car (compiled asset catalog) via public UIImage bundle lookup.
+            // 2. Assets.car (compiled asset catalog) decoded directly in pure Swift.
             let carPath = appPrefix + "Assets.car"
-            if let carEntry = zip.entries.first(where: { $0.path == carPath }) {
-                let folderName = String(appPrefix.dropFirst("Payload/".count).dropLast(1))
-                let extractedAppDir = tempRoot.appendingPathComponent(folderName, isDirectory: true)
-                do {
-                    let carDest = extractedAppDir.appendingPathComponent("Assets.car")
-                    try zip.writeEntry(carEntry, to: carDest)
+            if let carEntry = zip.entries.first(where: { $0.path == carPath }),
+               let carData = try? zip.data(for: carEntry, maxBytes: 512 * 1024 * 1024) {
+                var iconAssetSet = Set(assetNames.map { $0.lowercased() })
+                iconAssetSet.insert("appicon")
 
-                    if let infoEntry = zip.entries.first(where: { $0.path == infoPath }),
-                       let infoData = try? zip.data(for: infoEntry, maxBytes: 16 * 1024 * 1024) {
-                        try infoData.write(to: extractedAppDir.appendingPathComponent("Info.plist"), options: .atomic)
-                    }
+                CarReader.enumerateRenditions(
+                    in: carData,
+                    shouldDecode: { meta -> Bool in
+                        // Standalone image renditions only (skip sprite-atlas thumbnails, packed refs, multisize stubs).
+                        guard meta.width > 0, meta.width == meta.height, meta.width >= 20 else { return false }
+                        guard meta.layout >= 10 && meta.layout <= 50 else { return false }
 
-                    if let bundle = Bundle(url: extractedAppDir) {
-                        var names = assetNames
-                        names.formUnion([
-                            "AppIcon", "AppIcon60x60", "AppIcon60x60@2x", "AppIcon60x60@3x",
-                            "Icon", "Icon1024", "AppIcon1024", "AppIcon1024x1024", "iTunesArtwork"
-                        ])
-                        names.formUnion(harvestIconNamesFromCar(at: carDest))
-
-                        for name in names {
-                            for scale: CGFloat in [3.0, 2.0, 1.0] {
-                                autoreleasepool {
-                                    let traits = UITraitCollection(displayScale: scale)
-                                    if let img = UIImage(named: name, in: bundle, compatibleWith: traits) {
-                                        addImage(img, label: name, minDimension: 20)
-                                    }
-                                }
-                            }
+                        let assetMatches = meta.assetNames.contains { name in
+                            let lower = name.lowercased()
+                            return iconAssetSet.contains(lower) || lower.contains("icon")
                         }
+                        if assetMatches { return true }
+                        if isIconFilename(meta.renditionName) { return true }
+                        if meta.assetNames.isEmpty, meta.renditionName.lowercased().contains("icon") { return true }
+                        return false
+                    },
+                    emit: { meta, image in
+                        let label = meta.assetNames.first ?? meta.renditionName
+                        addImage(image, label: label, minDimension: 20)
                     }
-                } catch {
-                    // Assets.car lookup is best-effort alongside loose PNGs and iTunesArtwork.
-                    continue
-                }
+                )
             }
         }
 
@@ -244,6 +232,11 @@ enum IconExtractorEngine {
                 assetNames.insert(normalizedIconStem(noExt))
             }
         }
+        if let alternates = dict["CFBundleAlternateIcons"] as? [String: Any] {
+            for altName in alternates.keys {
+                assetNames.insert(altName)
+            }
+        }
         for value in dict.values {
             if let sub = value as? [String: Any] {
                 collectIconMetadata(from: sub, assetNames: &assetNames, declaredStems: &declaredStems)
@@ -278,38 +271,4 @@ enum IconExtractorEngine {
         return regex.firstMatch(in: filename, options: [], range: range) != nil
     }
 
-    private static func harvestIconNamesFromCar(at url: URL) -> Set<String> {
-        var result = Set<String>()
-        guard let data = try? Data(contentsOf: url, options: .mappedIfSafe) else { return result }
-
-        data.withUnsafeBytes { rawBuffer in
-            guard let base = rawBuffer.bindMemory(to: UInt8.self).baseAddress else { return }
-            let count = rawBuffer.count
-            var i = 0
-            while i < count {
-                let byte = base[i]
-                if byte >= 32 && byte <= 126 {
-                    let start = i
-                    while i < count && base[i] >= 32 && base[i] <= 126 { i += 1 }
-                    let length = i - start
-                    if length >= 3 && length <= 80 {
-                        let slice = UnsafeBufferPointer(start: base + start, count: length)
-                        if let text = String(bytes: slice, encoding: .utf8) {
-                            let lower = text.lowercased()
-                            if (lower.contains("icon") || lower.contains("artwork")),
-                               text.allSatisfy({ $0.isLetter || $0.isNumber || $0 == "." || $0 == "_" || $0 == "-" || $0 == "@" }) {
-                                result.insert(text)
-                            }
-                        }
-                    }
-                } else {
-                    i += 1
-                }
-            }
-        }
-        if result.count > 1500 {
-            return Set(result.sorted().prefix(1500))
-        }
-        return result
-    }
 }

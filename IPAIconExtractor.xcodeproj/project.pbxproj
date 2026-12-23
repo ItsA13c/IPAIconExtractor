@@ -11,6 +11,7 @@
 		A30000000000000000000002 /* ContentView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A20000000000000000000002 /* ContentView.swift */; };
 		A30000000000000000000003 /* ZipReader.swift in Sources */ = {isa = PBXBuildFile; fileRef = A20000000000000000000003 /* ZipReader.swift */; };
 		A30000000000000000000004 /* IconExtractorEngine.swift in Sources */ = {isa = PBXBuildFile; fileRef = A20000000000000000000004 /* IconExtractorEngine.swift */; };
+		A30000000000000000000008 /* CarReader.swift in Sources */ = {isa = PBXBuildFile; fileRef = A2000000000000000000000B /* CarReader.swift */; };
 		A30000000000000000000005 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = A20000000000000000000006 /* Assets.xcassets */; };
 		A30000000000000000000006 /* IconExtractorTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A20000000000000000000007 /* IconExtractorTests.swift */; };
 		A30000000000000000000007 /* BasicIcons.ipa in Resources */ = {isa = PBXBuildFile; fileRef = A20000000000000000000008 /* BasicIcons.ipa */; };
@@ -31,6 +32,7 @@
 		A20000000000000000000002 /* ContentView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ContentView.swift; sourceTree = "<group>"; };
 		A20000000000000000000003 /* ZipReader.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ZipReader.swift; sourceTree = "<group>"; };
 		A20000000000000000000004 /* IconExtractorEngine.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = IconExtractorEngine.swift; sourceTree = "<group>"; };
+		A2000000000000000000000B /* CarReader.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CarReader.swift; sourceTree = "<group>"; };
 		A20000000000000000000005 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
 		A20000000000000000000006 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
 		A20000000000000000000007 /* IconExtractorTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = IconExtractorTests.swift; sourceTree = "<group>"; };
@@ -73,6 +75,7 @@
 				A20000000000000000000002 /* ContentView.swift */,
 				A20000000000000000000003 /* ZipReader.swift */,
 				A20000000000000000000004 /* IconExtractorEngine.swift */,
+				A2000000000000000000000B /* CarReader.swift */,
 				A20000000000000000000005 /* Info.plist */,
 				A20000000000000000000006 /* Assets.xcassets */,
 			);
@@ -209,6 +212,7 @@
 				A30000000000000000000002 /* ContentView.swift in Sources */,
 				A30000000000000000000003 /* ZipReader.swift in Sources */,
 				A30000000000000000000004 /* IconExtractorEngine.swift in Sources */,
+				A30000000000000000000008 /* CarReader.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

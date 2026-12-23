@@ -74,18 +74,34 @@ for idiom, pt_size, scale, px in slots:
 
 with open(os.path.join(appiconset, "Contents.json"), "w") as f:
     json.dump({"images": images, "info": {"author": "xcode", "version": 1}}, f, indent=2)
+
+# Decoy square non-icon image: solid magenta 1024x1024 imageset
+banner_dir = os.path.join(xcassets, "SquareBanner.imageset")
+os.makedirs(banner_dir, exist_ok=True)
+write_png(os.path.join(banner_dir, "square_banner.png"), 1024, (255, 0, 255))
+with open(os.path.join(banner_dir, "Contents.json"), "w") as f:
+    json.dump({"images": [{"idiom": "universal", "scale": "1x", "filename": "square_banner.png"}], "info": {"author": "xcode", "version": 1}}, f, indent=2)
+
 with open(os.path.join(xcassets, "Contents.json"), "w") as f:
     json.dump({"info": {"author": "xcode", "version": 1}}, f, indent=2)
 PY
 
 mkdir -p "$WORK/compiled"
-xcrun actool \
+if ! xcrun actool \
     --compile "$WORK/compiled" \
     --platform iphonesimulator \
     --minimum-deployment-target 16.0 \
     --app-icon AppIcon \
     --output-partial-info-plist "$WORK/partial.plist" \
-    "$WORK/Assets.xcassets"
+    "$WORK/Assets.xcassets"; then
+    xcrun actool \
+        --compile "$WORK/compiled" \
+        --platform iphonesimulator \
+        --minimum-deployment-target 16.0 \
+        --app-icon AppIcon \
+        --output-partial-info-plist "$WORK/partial.plist" \
+        "$WORK/Assets.xcassets"
+fi
 
 test -f "$WORK/compiled/Assets.car"
 
@@ -107,6 +123,8 @@ info = {
     "CFBundleVersion": "1",
 }
 info.update(partial)
+# Ensure CFBundleIconName is present alongside actool's partial icon keys.
+info.setdefault("CFBundleIconName", "AppIcon")
 with open(sys.argv[2], "wb") as f:
     plistlib.dump(info, f, fmt=plistlib.FMT_BINARY)
 print("Fixture Info.plist icons:", info.get("CFBundleIcons"), info.get("CFBundleIconFiles"))

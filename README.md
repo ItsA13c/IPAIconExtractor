@@ -4,7 +4,7 @@ A fast, zero-dependency SwiftUI iOS app that extracts **all full-quality icons**
 
 ## What it extracts
 - **Loose icon PNGs** inside `Payload/*.app/` matched against `Info.plist` (`CFBundleIcons`, `CFBundleIconFiles`, `CFBundleIconName`, including alternate icons) and standard iOS icon filename patterns.
-- **`Assets.car` (compiled asset catalogs)** — extracted to disk and queried with public `UIImage(named:in:compatibleWith:)` lookups at 1x, 2x, and 3x scales using asset names from `Info.plist` plus icon names found in the catalog, so asset-catalog-only builds work.
+- **`Assets.car` (compiled asset catalogs)** — parsed directly in pure Swift (`CarReader.swift`): reads the `BOMStore` block/variable tables, walks `KEYFORMAT` + `FACETKEYS` + `RENDITIONS` B+ trees to map renditions to their asset names, and decodes full-resolution standalone icon renditions (`KCBC` LZFSE pixel chunks, `palette-img`, `RAWD` JPEG/PNG, uncompressed pixels) using Apple's native `Compression` framework — including 1024×1024 marketing icons and dark/tinted/alternate appearances, without private APIs or extracting sprite-sheet thumbnails.
 - **`iTunesArtwork` / `iTunesArtwork@2x`** from the root of the IPA (PNG or JPEG, converted to PNG).
 
 All images are filtered to square icon dimensions, deduplicated by SHA-256 of their PNG data, sorted largest-first, and saved at native full pixel resolution (never downscaled or JPEG-compressed).
