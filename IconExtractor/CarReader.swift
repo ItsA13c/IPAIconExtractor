@@ -420,7 +420,7 @@ enum CarReader {
             provider: provider,
             decode: nil,
             shouldInterpolate: false,
-            renderingIntent: .defaultIntent
+            intent: .defaultIntent
         ) else { return nil }
         return UIImage(cgImage: cg, scale: scale, orientation: .up)
     }
