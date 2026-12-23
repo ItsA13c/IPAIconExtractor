@@ -1,0 +1,131 @@
+name: Build IPA
+
+on:
+  push:
+    branches: [main]
+    tags:
+      - "v*"
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Release tag to create or update (e.g. v1.0.0)"
+        required: true
+        default: "v1.0.0"
+        type: string
+
+permissions:
+  contents: write
+
+jobs:
+  build-and-release:
+    runs-on: macos-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Show Xcode version
+        run: xcodebuild -version
+
+      - name: Build compiled Assets.car test fixture
+        run: bash Tools/make_test_car.sh build/test-fixtures
+
+      - name: Run unit tests on iOS Simulator
+        shell: bash
+        run: |
+          set -euo pipefail
+          DEST=$(python3 - <<'PY'
+          import json, subprocess
+          data = json.loads(subprocess.check_output(["xcrun", "simctl", "list", "devices", "available", "-j"]))["devices"]
+          runtimes = sorted([r for r in data.keys() if "iOS" in r], reverse=True)
+          for runtime in runtimes:
+              for dev in data[runtime]:
+                  if dev.get("isAvailable", True) and "iPhone" in dev["name"]:
+                      print(f"platform=iOS Simulator,id={dev['udid']}")
+                      raise SystemExit(0)
+          raise SystemExit("No available iPhone simulator found")
+          PY
+          )
+          echo "Using simulator destination: $DEST"
+          SIMCTL_CHILD_FIXTURE_DIR="$PWD/build/test-fixtures" xcodebuild test \
+            -project IPAIconExtractor.xcodeproj \
+            -scheme IconExtractor \
+            -configuration Debug \
+            -destination "$DEST" \
+            -derivedDataPath build/TestDerivedData
+
+      - name: Build for generic iOS device (unsigned)
+        run: |
+          xcodebuild clean build \
+            -project IPAIconExtractor.xcodeproj \
+            -scheme IconExtractor \
+            -configuration Release \
+            -destination 'generic/platform=iOS' \
+            -derivedDataPath build/ReleaseDerivedData \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_IDENTITY=""
+
+      - name: Package IPA
+        shell: bash
+        run: |
+          set -euo pipefail
+          APP_DIR="build/ReleaseDerivedData/Build/Products/Release-iphoneos/IconExtractor.app"
+          test -d "$APP_DIR"
+          test -f "$APP_DIR/IconExtractor"
+          /usr/libexec/PlistBuddy -c "Print :CFBundleDisplayName" "$APP_DIR/Info.plist"
+          /usr/libexec/PlistBuddy -c "Print :UIFileSharingEnabled" "$APP_DIR/Info.plist"
+          /usr/libexec/PlistBuddy -c "Print :LSSupportsOpeningDocumentsInPlace" "$APP_DIR/Info.plist"
+          lipo -info "$APP_DIR/IconExtractor"
+          mkdir -p build/ipa-staging/Payload
+          cp -R "$APP_DIR" build/ipa-staging/Payload/
+          (cd build/ipa-staging && /usr/bin/zip -qry "$GITHUB_WORKSPACE/build/IconExtractor.ipa" Payload)
+          ls -lh build/IconExtractor.ipa
+
+      - name: Upload IPA build artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: IPAIconExtractor-unsigned
+          path: build/IconExtractor.ipa
+          if-no-files-found: error
+
+      - name: Publish IPA to GitHub Release
+        if: startsWith(github.ref, 'refs/tags/') || github.event_name == 'workflow_dispatch'
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
+            TAG="${{ github.event.inputs.tag }}"
+          else
+            TAG="${GITHUB_REF#refs/tags/}"
+          fi
+          ASSET="build/IPAIconExtractor-${TAG}.ipa"
+          cp build/IconExtractor.ipa "$ASSET"
+
+          cat > build/release-notes.md <<'EOF'
+          ## IconExtractor — Full-Quality IPA Icon Extractor
+
+          Pick any `.ipa` file on your iPhone to extract all of its full-quality app icons (loose PNGs, `CFBundleIcons` / `CFBundleIconFiles` entries, `Assets.car` asset catalog icons, and `iTunesArtwork`), deduplicate them, and export them as lossless PNGs.
+
+          Saved to **Files → On My iPhone → IconExtractor** as `icon-1.png`, `icon-2.png`, … (largest first). You can also tap "Open in Files" inside the app or tap any icon to share it.
+
+          ### Installing this IPA
+          `IPAIconExtractor-*.ipa` is built on GitHub's macOS runner for **generic iOS** (`generic/platform=iOS`, `arm64`) and is **unsigned** (`CODE_SIGNING_ALLOWED=NO`).
+
+          To install on an iPhone:
+          - Sign and sideload with your Apple ID using **AltStore**, **SideStore**, or **Sideloadly**, or
+          - Install directly with **TrollStore** (if supported on your iOS version).
+
+          Minimum iOS version: **iOS 16.0**.
+          EOF
+
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" "$ASSET" --clobber
+          else
+            gh release create "$TAG" \
+              --target "$GITHUB_SHA" \
+              --title "IconExtractor $TAG" \
+              --notes-file build/release-notes.md \
+              "$ASSET"
+          fi
